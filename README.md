@@ -6,6 +6,8 @@ A REST API for managing employee records, built with Java 17 and Spring Boot. Th
 
 - Create, retrieve, update, and delete employee records
 - Search by employee name and/or department; filter by status
+- Pagination and sorting for employee collection endpoints
+- JWT bearer authentication with `USER` and `ADMIN` roles
 - Request validation and centralized error responses
 - Case-insensitive email uniqueness
 - Swagger UI and OpenAPI documentation
@@ -15,6 +17,7 @@ A REST API for managing employee records, built with Java 17 and Spring Boot. Th
 
 - Java 17
 - Spring Boot 3.3.5, Spring Web, Spring Data JPA, and Hibernate
+- Spring Security and JJWT
 - MySQL with MySQL Connector/J
 - Maven
 - Jakarta Bean Validation
@@ -61,6 +64,24 @@ Before starting the application, set `spring.datasource.username` and `spring.da
 
 > **Security:** The repository currently contains the local example values `root` / `root`. Replace them with your own local credentials before running the application. Do not commit real or production database passwords to a public repository. If a real password has already been pushed, rotate it; changing the file does not remove the password from Git history.
 
+## Configure Authentication
+
+The API requires a Base64-encoded JWT signing key that decodes to at least 32 bytes. It also needs the credentials for the first administrator. Set these environment variables in the same PowerShell window that you will use to start the application:
+
+```powershell
+$bytes = New-Object byte[] 32
+$random = [Security.Cryptography.RandomNumberGenerator]::Create()
+$random.GetBytes($bytes)
+$random.Dispose()
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+$env:ADMIN_USERNAME = 'admin'
+$env:ADMIN_PASSWORD = 'replace-with-a-unique-password-of-at-least-12-characters'
+```
+
+Keep the generated `JWT_SECRET` stable across restarts; changing it invalidates all previously issued tokens. Keep the signing key and administrator password private, and do not commit them to the repository. The administrator is created on first startup only when both `ADMIN_USERNAME` and `ADMIN_PASSWORD` are set. Public registration always creates a `USER`; it cannot assign administrator privileges. If the configured username already belongs to a non-admin account, startup fails instead of silently elevating it.
+
+The same environment variables must be set again in a new terminal session. The JWT lifetime defaults to one hour and can be changed with `JWT_EXPIRATION_MS` (milliseconds).
+
 ## Build, Test, and Run
 
 Run these commands from the project root, where `pom.xml` is located.
@@ -74,6 +95,7 @@ Run these commands from the project root, where `pom.xml` is located.
    ```powershell
    mvn spring-boot:run
    ```
+   Before this step, complete the [authentication configuration](#configure-authentication). Without a valid `JWT_SECRET`, the application will not start.
 3. When startup succeeds, the console reports that `EmployeeManagementApplication` has started and the server is listening on port `8080`. Keep this terminal open; the API is available at `http://localhost:8080`.
 4. To stop the application, press `Ctrl+C` in the terminal.
 
@@ -89,9 +111,37 @@ java -jar target/employee-management-0.0.1-SNAPSHOT.jar
 With the application running, open either URL in a browser:
 
 - Swagger UI: <http://localhost:8080/swagger-ui/index.html>
-- OpenAPI JSON: <http://localhost:8080/v3/api-docs>
 
 In Swagger UI, expand an endpoint and select **Try it out** to send a request.
+
+## Authentication and Authorization
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/auth/register` | Register a regular `USER` account |
+| `POST` | `/api/auth/login` | Authenticate and receive a JWT |
+
+Send the returned token on protected API requests using `Authorization: Bearer <token>`. Both roles can read employee records. Only `ADMIN` can create, update, or delete employees. Swagger UI is public and includes an **Authorize** control for entering a token.
+
+Example registration request (new accounts receive only the `USER` role):
+
+```json
+{
+  "username": "jane.reader",
+  "password": "a-unique-password"
+}
+```
+
+Example login request:
+
+```json
+{
+  "username": "admin",
+  "password": "the-password-configured-in-ADMIN_PASSWORD"
+}
+```
+
+The response contains `accessToken`, `tokenType`, `expiresIn`, `username`, and `role`. The database stores a BCrypt hash, never the submitted password.
 
 ## API Endpoints
 
@@ -100,22 +150,51 @@ Base URL: `http://localhost:8080`
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/api/employees` | Create an employee |
-| `GET` | `/api/employees` | Retrieve all employees |
-| `GET` | `/api/employees?status=ACTIVE` | Retrieve employees with the specified status |
+| `GET` | `/api/employees?page=0&size=20&sort=id,asc` | Retrieve a page of employees; optionally filter with `status` |
+| `GET` | `/api/employees?status=ACTIVE&page=0&size=20` | Retrieve a page with the specified status |
 | `GET` | `/api/employees/{id}` | Retrieve an employee by ID |
 | `PUT` | `/api/employees/{id}` | Update an employee |
 | `DELETE` | `/api/employees/{id}` | Delete an employee |
-| `GET` | `/api/employees/search?name=Jane` | Search by name |
-| `GET` | `/api/employees/search?department=Engineering` | Search by department |
+| `GET` | `/api/employees/search?name=Jane&page=0&size=20` | Search by name |
+| `GET` | `/api/employees/search?department=Engineering&page=0&size=20` | Search by department |
 | `GET` | `/api/employees/search?name=Jane&department=Engineering` | Search by name or department; matching either value returns an employee |
-| `GET` | `/api/employees/department/{department}` | Retrieve employees by department |
-| `GET` | `/api/employees/status/{status}` | Retrieve employees by status |
+| `GET` | `/api/employees/department/{department}?page=0&size=20` | Retrieve a page by department |
+| `GET` | `/api/employees/status/{status}?page=0&size=20` | Retrieve a page by status |
 
-Valid status values are `ACTIVE` and `INACTIVE`. The search endpoint requires at least one of the `name` or `department` query parameters.
+Valid status values are `ACTIVE` and `INACTIVE`. The search endpoint requires at least one of the `name` or `department` query parameters. Collection endpoints default to page `0`, size `20`, sorted by `id` ascending; `size` must be between `1` and `100`. The `sort` parameter accepts one employee field and an optional direction (`asc` or `desc`); sortable fields are `id`, `name`, `email`, `mobileNumber`, `department`, `designation`, `salary`, `joiningDate`, and `status`.
+
+A paginated response contains a `content` array and page metadata:
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 20,
+  "totalElements": 0,
+  "totalPages": 0,
+  "first": true,
+  "last": true
+}
+```
 
 ## Create an Employee
 
-With the application running, open a second PowerShell window and submit this request:
+With the application running, open a second PowerShell window, set the administrator password you configured earlier, and log in to obtain a token:
+
+```powershell
+$loginBody = @{
+    username = 'admin'
+    password = 'replace-with-your-configured-admin-password'
+} | ConvertTo-Json
+
+$auth = Invoke-RestMethod -Uri 'http://localhost:8080/api/auth/login' `
+    -Method Post `
+    -ContentType 'application/json' `
+    -Body $loginBody
+$headers = @{ Authorization = "Bearer $($auth.accessToken)" }
+```
+
+Use the token in the employee creation request:
 
 ```powershell
 $body = @{
@@ -131,6 +210,7 @@ $body = @{
 
 Invoke-RestMethod -Uri 'http://localhost:8080/api/employees' `
     -Method Post `
+    -Headers $headers `
     -ContentType 'application/json' `
     -Body $body
 ```
@@ -151,7 +231,7 @@ The API responds with HTTP `201 Created`, a `Location` header for the new employ
 }
 ```
 
-To view all employees, open <http://localhost:8080/api/employees> in a browser. If no employees have been created, the response is an empty JSON array: `[]`.
+To view the first page of employees, send an authenticated GET request to `/api/employees?page=0&size=20`. If no employees have been created, `content` is an empty array.
 
 ## Validation and Error Responses
 
@@ -171,6 +251,8 @@ Common HTTP responses:
 | `201 Created` | The employee was created |
 | `204 No Content` | The employee was deleted |
 | `400 Bad Request` | The request is malformed or contains invalid values |
+| `401 Unauthorized` | A valid bearer token is required |
+| `403 Forbidden` | The authenticated account does not have the required role |
 | `404 Not Found` | No employee exists with the requested ID |
 | `409 Conflict` | The email is already in use or the request conflicts with an existing record |
 
@@ -181,11 +263,13 @@ Error responses contain `timestamp`, `status`, `error`, `message`, `path`, and `
 ```text
 src/main/java/com/example/employeemanagement/
 ├── controller/   # REST API endpoints
-├── dto/          # Request and response models
-├── entity/       # JPA entity and employee status
+├── config/        # OpenAPI configuration
+├── dto/           # Request and response models
+├── entity/        # JPA entities, status, and account roles
 ├── exception/    # Custom exceptions and global error handling
-├── repository/   # Spring Data JPA database operations
-└── service/      # Business logic
+├── repository/    # Spring Data JPA database operations
+├── security/      # JWT filters, security policy, and admin bootstrap
+└── service/       # Business logic and authentication
 src/main/resources/application.properties  # MySQL and application settings
 src/test/                                    # Integration tests and H2 configuration
 pom.xml                                      # Maven dependencies and build settings

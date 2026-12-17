@@ -2,11 +2,11 @@ package com.example.employeemanagement.repository;
 
 import com.example.employeemanagement.entity.Employee;
 import com.example.employeemanagement.entity.EmployeeStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.util.List;
 
 public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
@@ -14,16 +14,17 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
-    List<Employee> findAllByStatus(EmployeeStatus status);
+    Page<Employee> findAllByStatus(EmployeeStatus status, Pageable pageable);
 
-    List<Employee> findByNameContainingIgnoreCase(String name);
+    Page<Employee> findByNameContainingIgnoreCase(String name, Pageable pageable);
 
-    List<Employee> findByDepartmentContainingIgnoreCase(String department);
+    Page<Employee> findByDepartmentContainingIgnoreCase(String department, Pageable pageable);
 
-    List<Employee> findByDepartmentIgnoreCase(String department);
+    Page<Employee> findByDepartmentIgnoreCase(String department, Pageable pageable);
 
     @Query("SELECT e FROM Employee e WHERE "
             + "(:name IS NOT NULL AND LOWER(e.name) LIKE LOWER(CONCAT('%', :name, '%'))) OR "
             + "(:department IS NOT NULL AND LOWER(e.department) LIKE LOWER(CONCAT('%', :department, '%'))) ")
-    List<Employee> searchByNameOrDepartment(@Param("name") String name, @Param("department") String department);
+    Page<Employee> searchByNameOrDepartment(@Param("name") String name, @Param("department") String department,
+                                            Pageable pageable);
 }
