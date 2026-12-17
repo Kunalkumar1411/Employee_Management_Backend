@@ -108,11 +108,11 @@ java -jar target/employee-management-0.0.1-SNAPSHOT.jar
 
 ## Swagger UI
 
-With the application running, open either URL in a browser:
+With the application running, open this URL in a browser:
 
 - Swagger UI: <http://localhost:8080/swagger-ui/index.html>
 
-In Swagger UI, expand an endpoint and select **Try it out** to send a request.
+The **Authentication** section contains `POST /api/auth/register` and `POST /api/auth/login`. Expand an endpoint, select **Try it out**, enter the JSON request body, and select **Execute**. Registration creates a regular `USER` account; to sign in as an administrator, use the bootstrap credentials configured with `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
 
 ## Authentication and Authorization
 
@@ -121,7 +121,7 @@ In Swagger UI, expand an endpoint and select **Try it out** to send a request.
 | `POST` | `/api/auth/register` | Register a regular `USER` account |
 | `POST` | `/api/auth/login` | Authenticate and receive a JWT |
 
-Send the returned token on protected API requests using `Authorization: Bearer <token>`. Both roles can read employee records. Only `ADMIN` can create, update, or delete employees. Swagger UI is public and includes an **Authorize** control for entering a token.
+Both authentication endpoints are public and do not require a token. Their successful responses include `accessToken`, `tokenType`, `expiresIn` (seconds), `username`, and `role`. In Swagger UI, select **Authorize**, paste the `accessToken` value (without adding `Bearer `), and authorize to try protected employee endpoints. Both roles can read employee records; only `ADMIN` can create, update, or delete employees. The error responses document validation failures, duplicate usernames, and invalid credentials.
 
 Example registration request (new accounts receive only the `USER` role):
 

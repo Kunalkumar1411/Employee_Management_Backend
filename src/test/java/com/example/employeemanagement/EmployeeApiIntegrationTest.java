@@ -64,6 +64,15 @@ class EmployeeApiIntegrationTest {
     }
 
     @Test
+    void exposesAuthenticationEndpointsInOpenApiDocumentation() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Employee Management API"))
+                .andExpect(jsonPath("$.paths['/api/auth/register'].post.summary").value("Register a user account"))
+                .andExpect(jsonPath("$.paths['/api/auth/login'].post.summary").value("Log in and obtain a JWT"));
+    }
+
+    @Test
     void supportsEmployeeCrudSearchAndFiltering() throws Exception {
         mockMvc.perform(post("/api/employees")
                         .header("Authorization", "Bearer " + adminToken)
