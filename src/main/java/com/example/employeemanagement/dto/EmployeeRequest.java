@@ -1,6 +1,5 @@
 package com.example.employeemanagement.dto;
 
-import com.example.employeemanagement.entity.EmployeeStatus;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
@@ -24,8 +23,8 @@ public record EmployeeRequest(
         String email,
 
         @NotBlank(message = "Mobile number is required")
-        @Pattern(regexp = "\\s*\\+?[1-9](?:[\\s().-]*\\d){9,14}\\s*",
-                message = "Mobile number must be a valid international number")
+        @Pattern(regexp = "^[0-9]{10}$",
+                message = "Mobile number must contain exactly 10 digits")
         String mobileNumber,
 
         @NotBlank(message = "Department is required")
@@ -43,9 +42,6 @@ public record EmployeeRequest(
 
         @NotNull(message = "Joining date is required")
         @PastOrPresent(message = "Joining date cannot be in the future")
-        LocalDate joiningDate,
-
-        @NotNull(message = "Employee status is required")
-        EmployeeStatus status
+        LocalDate joiningDate
 ) {
 }

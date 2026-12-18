@@ -1,7 +1,6 @@
 package com.example.employeemanagement.dto;
 
 import com.example.employeemanagement.entity.Employee;
-import com.example.employeemanagement.entity.EmployeeStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,8 +13,7 @@ public record EmployeeResponse(
         String department,
         String designation,
         BigDecimal salary,
-        LocalDate joiningDate,
-        EmployeeStatus status
+        LocalDate joiningDate
 ) {
     public static EmployeeResponse from(Employee employee) {
         return new EmployeeResponse(
@@ -26,8 +24,7 @@ public record EmployeeResponse(
                 employee.getDepartment(),
                 employee.getDesignation(),
                 employee.getSalary(),
-                employee.getJoiningDate(),
-                employee.getStatus()
+                employee.getJoiningDate()
         );
     }
 }

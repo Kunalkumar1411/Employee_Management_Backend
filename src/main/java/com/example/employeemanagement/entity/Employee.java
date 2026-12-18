@@ -2,8 +2,6 @@ package com.example.employeemanagement.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -29,7 +27,7 @@ public class Employee {
     @Column(nullable = false, length = 254)
     private String email;
 
-    @Column(name = "mobile_number", nullable = false, length = 16)
+    @Column(name = "mobile_number", nullable = false, length = 10)
     private String mobileNumber;
 
     @Column(nullable = false, length = 100)
@@ -44,15 +42,11 @@ public class Employee {
     @Column(name = "joining_date", nullable = false)
     private LocalDate joiningDate;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
-    private EmployeeStatus status;
-
     protected Employee() {
     }
 
     public Employee(String name, String email, String mobileNumber, String department, String designation,
-                    BigDecimal salary, LocalDate joiningDate, EmployeeStatus status) {
+                    BigDecimal salary, LocalDate joiningDate) {
         this.name = name;
         this.email = email;
         this.mobileNumber = mobileNumber;
@@ -60,7 +54,6 @@ public class Employee {
         this.designation = designation;
         this.salary = salary;
         this.joiningDate = joiningDate;
-        this.status = status;
     }
 
     public Long getId() {
@@ -123,11 +116,4 @@ public class Employee {
         this.joiningDate = joiningDate;
     }
 
-    public EmployeeStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(EmployeeStatus status) {
-        this.status = status;
-    }
 }
